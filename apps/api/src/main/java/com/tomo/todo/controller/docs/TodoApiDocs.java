@@ -1,0 +1,81 @@
+package com.tomo.todo.controller.docs;
+
+import com.tomo.common.openapi.OpenApiConfig;
+import com.tomo.common.response.CommonResponse;
+import com.tomo.common.response.ErrorResponse;
+import com.tomo.todo.dto.request.TodoCreateRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
+
+/** To-do 생성 API 명세. REQ-010, FNC-010, IA-005에 대응한다. */
+@Tag(name = "Todo", description = "To-do 관리 기능")
+public interface TodoApiDocs {
+  /**
+   * 인증된 사용자의 To-do를 생성한다.
+   *
+   * @param userId 인증된 사용자 식별자
+   * @param requestBody 생성 요청 본문
+   * @param request HTTP 요청
+   * @return 데이터 없는 공통 성공 응답
+   */
+  @Operation(
+      summary = "To-do 생성",
+      description =
+          """
+                  - 제목·카테고리·우선순위·마감일·예상 학습시간은 필수입니다.
+                  - 알림 시각은 선택이며, ISO 8601 오프셋을 포함해 전달합니다.
+                  - 알림 시각은 UTC로 변환하여 저장합니다.
+                  - 사용자 식별자는 Access Token의 인증 정보에서 결정합니다.
+                  - 성공 응답에는 success와 meta가 포함되고 data는 생략됩니다.
+                  """,
+      security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "201",
+        description = "To-do 생성 성공",
+        useReturnTypeSchema = true,
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":true,"meta":{"requestId":"req_01","timestamp":"2026-12-01T09:00:00Z"}}
+                            """))),
+    @ApiResponse(
+        responseCode = "400",
+        description = "INVALID_REQUEST: 필수값·길이·타입·예상 시간 검증 실패",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "INVALID_ACCESS_TOKEN: 인증 정보 없음 또는 토큰·세션 검증 실패",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "500",
+        description = "INTERNAL_SERVER_ERROR: 예상하지 못한 서버 오류",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
+  })
+  CommonResponse<Void> createTodo(
+      @Parameter(hidden = true) String userId,
+      TodoCreateRequest requestBody,
+      @Parameter(hidden = true) HttpServletRequest request);
+}
