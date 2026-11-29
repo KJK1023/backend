@@ -15,9 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.tomo.common.config.JacksonConfig;
 import com.tomo.common.exception.GlobalExceptionHandler;
 import com.tomo.todo.entity.TodoPriority;
 import com.tomo.todo.repository.TodoRepository;
+import com.tomo.todo.service.TodoAccessService;
 import com.tomo.todo.service.TodoCommandService;
 import com.tomo.todo.service.model.TodoUpdateSnapshot;
 import java.time.Clock;
@@ -35,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -51,15 +54,16 @@ class TodoUpdateControllerTest {
   @BeforeEach
   void setUp() {
     ObjectMapper mapper =
-        new ObjectMapper()
-            .registerModule(new JavaTimeModule())
+        requestMapper()
             .disable(
                 com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     mvc =
         MockMvcBuilders.standaloneSetup(
                 new TodoController(
                     new TodoCommandService(
-                        repository, Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC))))
+                        repository,
+                        Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
+                        new TodoAccessService(repository))))
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .setControllerAdvice(new GlobalExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
@@ -232,6 +236,10 @@ class TodoUpdateControllerTest {
   @ValueSource(
       strings = {
         "{\"estimatedMinutes\":1.9}",
+        "{\"title\":\"changed\",\"dueDate\":\"\"}",
+        "{\"title\":\"changed\",\"priority\":\"\"}",
+        "{\"title\":\"changed\",\"estimatedMinutes\":\"\"}",
+        "{\"title\":\"changed\",\"reminderAt\":\"\"}",
         "{\"estimatedMinutes\":1.0}",
         "{\"estimatedMinutes\":\"60\"}",
         "{\"estimatedMinutes\":true}",
@@ -324,5 +332,12 @@ class TodoUpdateControllerTest {
                 .content("{\"title\":\"changed\"}"))
         .andExpect(status().isUnauthorized());
     verifyNoInteractions(repository);
+  }
+
+  private static ObjectMapper requestMapper() {
+    Jackson2ObjectMapperBuilder builder = new Jackson2ObjectMapperBuilder();
+    builder.modules(new JavaTimeModule());
+    new JacksonConfig().strictRequestTypes().customize(builder);
+    return builder.build();
   }
 }

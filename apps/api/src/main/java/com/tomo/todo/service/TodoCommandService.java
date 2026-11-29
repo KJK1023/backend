@@ -7,10 +7,8 @@ import com.tomo.todo.entity.Todo;
 import com.tomo.todo.exception.TodoErrorCode;
 import com.tomo.todo.repository.TodoRepository;
 import com.tomo.todo.service.command.CreateTodoCommand;
-import com.tomo.todo.service.command.TodoFieldChange;
 import com.tomo.todo.service.command.UpdateTodoCommand;
 import com.tomo.todo.service.model.TodoUpdateSnapshot;
-import com.tomo.todo.validation.TodoInputValidation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -23,16 +21,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class TodoCommandService {
   private final TodoRepository todoRepository;
   private final Clock clock;
+  private final TodoAccessService todoAccessService;
 
   /**
    * To-do 저장소와 생성 기준 시계를 주입받는다.
    *
    * @param todoRepository To-do 저장소
    * @param clock 생성 기준 시계
+   * @param todoAccessService 수정 대상과 소유권 조회 서비스
    */
-  public TodoCommandService(TodoRepository todoRepository, Clock clock) {
+  public TodoCommandService(
+      TodoRepository todoRepository, Clock clock, TodoAccessService todoAccessService) {
     this.todoRepository = todoRepository;
     this.clock = clock;
+    this.todoAccessService = todoAccessService;
   }
 
   /**
@@ -43,7 +45,10 @@ public class TodoCommandService {
    */
   @Transactional
   public void createTodo(CreateTodoCommand command) {
-    validate(command);
+    if (command == null) {
+      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
+    }
+    requireUser(command.userId());
     LocalDateTime now =
         LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
     LocalDateTime reminderAt =
@@ -75,31 +80,28 @@ public class TodoCommandService {
     if (command == null) {
       throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
     }
-    if (command.userId() == null || command.userId().isBlank()) {
-      throw new BusinessException(AuthErrorCode.INVALID_ACCESS_TOKEN);
+    requireUser(command.userId());
+    if (command.title() == null
+        && command.category() == null
+        && command.priority() == null
+        && command.dueDate() == null
+        && command.estimatedMinutes() == null
+        && !command.reminderAtPresent()) {
+      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
     }
-    if (command.todoId() == null || command.todoId() <= 0) {
-      throw new BusinessException(TodoErrorCode.INVALID_TODO_ID);
-    }
-    validateChanges(command);
     TodoUpdateSnapshot current =
-        todoRepository
-            .findUpdateSnapshot(command.todoId())
-            .orElseThrow(() -> new BusinessException(TodoErrorCode.TODO_NOT_FOUND));
-    if (!command.userId().equals(current.userId())) {
-      throw new BusinessException(TodoErrorCode.TODO_UPDATE_FORBIDDEN);
-    }
+        todoAccessService.getOwnedTodoForUpdate(command.userId(), command.todoId());
     LocalDateTime updatedAt =
         LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
     if (!updatedAt.isAfter(current.updatedAt())) {
       updatedAt = current.updatedAt().plus(1, ChronoUnit.MICROS);
     }
     LocalDateTime reminderAt = current.reminderAt();
-    if (command.reminderAt().present()) {
+    if (command.reminderAtPresent()) {
       reminderAt =
-          command.reminderAt().value() == null
+          command.reminderAt() == null
               ? null
-              : LocalDateTime.ofInstant(command.reminderAt().value().toInstant(), ZoneOffset.UTC)
+              : LocalDateTime.ofInstant(command.reminderAt().toInstant(), ZoneOffset.UTC)
                   .truncatedTo(ChronoUnit.MICROS);
     }
     int changed =
@@ -119,62 +121,13 @@ public class TodoCommandService {
     }
   }
 
-  private static <T> T valueOr(TodoFieldChange<T> change, T original) {
-    return change.present() ? change.value() : original;
+  private static <T> T valueOr(T change, T original) {
+    return change == null ? original : change;
   }
 
-  private static void validateChanges(UpdateTodoCommand command) {
-    if (command.title() == null
-        || command.category() == null
-        || command.priority() == null
-        || command.dueDate() == null
-        || command.estimatedMinutes() == null
-        || command.reminderAt() == null) {
-      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
-    }
-    boolean hasChanges =
-        command.title().present()
-            || command.category().present()
-            || command.priority().present()
-            || command.dueDate().present()
-            || command.estimatedMinutes().present()
-            || command.reminderAt().present();
-    if (!hasChanges
-        || invalidText(command.title(), 200)
-        || invalidText(command.category(), 100)
-        || (command.priority().present() && command.priority().value() == null)
-        || (command.dueDate().present()
-            && !TodoInputValidation.isSupportedDate(command.dueDate().value()))
-        || (command.reminderAt().present()
-            && !TodoInputValidation.isSupportedReminder(command.reminderAt().value()))
-        || (command.estimatedMinutes().present()
-            && (command.estimatedMinutes().value() == null
-                || command.estimatedMinutes().value() <= 0))) {
-      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
-    }
-  }
-
-  private static boolean invalidText(TodoFieldChange<String> change, int maxLength) {
-    return change.present() && !TodoInputValidation.isValidText(change.value(), maxLength);
-  }
-
-  private static void validate(CreateTodoCommand command) {
-    if (command == null) {
-      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
-    }
-    if (command.userId() == null || command.userId().isBlank()) {
+  private static void requireUser(String userId) {
+    if (userId == null || userId.isBlank()) {
       throw new BusinessException(AuthErrorCode.INVALID_ACCESS_TOKEN);
-    }
-    if (!TodoInputValidation.isValidText(command.title(), 200)
-        || !TodoInputValidation.isValidText(command.category(), 100)
-        || command.priority() == null
-        || !TodoInputValidation.isSupportedDate(command.dueDate())
-        || !TodoInputValidation.isSupportedReminder(command.reminderAt())
-        || command.estimatedMinutes() == null) {
-      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
-    }
-    if (command.estimatedMinutes() <= 0) {
-      throw new BusinessException(TodoErrorCode.INVALID_TODO_ESTIMATE);
     }
   }
 }

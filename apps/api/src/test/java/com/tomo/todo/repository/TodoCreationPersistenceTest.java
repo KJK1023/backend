@@ -27,7 +27,11 @@ import org.springframework.test.context.ActiveProfiles;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TodoCommandService.class, TodoCreationPersistenceTest.ClockTestConfig.class})
+@Import({
+  com.tomo.todo.service.TodoAccessService.class,
+  TodoCommandService.class,
+  TodoCreationPersistenceTest.ClockTestConfig.class
+})
 class TodoCreationPersistenceTest {
   @Autowired private EntityManager entityManager;
   @Autowired private TodoCommandService service;

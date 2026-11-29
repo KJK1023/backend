@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
- * To-do 생성 업무에 필요한 입력 값. REQ-010, FNC-010에 대응한다.
+ * To-do 생성 업무에 필요한 입력 값.
  *
  * @param userId 인증된 사용자 식별자
  * @param title 제목

@@ -40,11 +40,16 @@ class TodoAccessServiceTest {
   void returnsOwnedTodo(Action action) {
     // given
     Todo todo = createTodo();
-    when(todoRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(todo));
+    stub(action, todo);
     // when
-    Todo result = get(action, "owner", 1L);
+    Object result = get(action, "owner", 1L);
     // then
-    assertThat(result).isSameAs(todo);
+    if (action == Action.UPDATE) {
+      assertThat(((com.tomo.todo.service.model.TodoUpdateSnapshot) result).userId())
+          .isEqualTo("owner");
+    } else {
+      assertThat(result).isSameAs(todo);
+    }
   }
 
   @ParameterizedTest
@@ -52,7 +57,7 @@ class TodoAccessServiceTest {
   @DisplayName("다른 사용자 소유의 To-do는 작업별 전용 오류로 거부한다")
   void rejectsOtherOwnersTodo(Action action) {
     // given
-    when(todoRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(createTodo()));
+    stub(action, createTodo());
     // when
     // then
     assertThatThrownBy(() -> get(action, "another-user", 1L))
@@ -66,7 +71,11 @@ class TodoAccessServiceTest {
   @DisplayName("삭제되지 않은 To-do 조회 결과가 없으면 전용 미존재 오류로 거부한다")
   void rejectsMissingTodo(Action action) {
     // given
-    when(todoRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.empty());
+    if (action == Action.UPDATE) {
+      when(todoRepository.findUpdateSnapshot(1L)).thenReturn(Optional.empty());
+    } else {
+      when(todoRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.empty());
+    }
     // when
     // then
     assertThatThrownBy(() -> get(action, "owner", 1L))
@@ -103,6 +112,25 @@ class TodoAccessServiceTest {
     verifyNoInteractions(todoRepository);
   }
 
+  private void stub(Action action, Todo todo) {
+    if (action == Action.UPDATE) {
+      when(todoRepository.findUpdateSnapshot(1L))
+          .thenReturn(
+              Optional.of(
+                  new com.tomo.todo.service.model.TodoUpdateSnapshot(
+                      todo.getUserId(),
+                      todo.getTitle(),
+                      todo.getCategoryName(),
+                      todo.getPriority(),
+                      todo.getDueDate(),
+                      todo.getEstimatedMinutes(),
+                      todo.getReminderAt(),
+                      todo.getUpdatedAt())));
+    } else {
+      when(todoRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(todo));
+    }
+  }
+
   private Todo createTodo() {
     return Todo.create(
         "owner",
@@ -115,7 +143,7 @@ class TodoAccessServiceTest {
         LocalDateTime.of(2026, 11, 16, 0, 0));
   }
 
-  private Todo get(Action action, String userId, Long todoId) {
+  private Object get(Action action, String userId, Long todoId) {
     return switch (action) {
       case VIEW -> service.getOwnedTodo(userId, todoId);
       case UPDATE -> service.getOwnedTodoForUpdate(userId, todoId);

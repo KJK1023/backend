@@ -15,13 +15,15 @@ import java.time.OffsetDateTime;
  * @param dueDate 마감일 변경 값
  * @param estimatedMinutes 예상 학습시간 변경 값
  * @param reminderAt 알림 시각 변경 값
+ * @param reminderAtPresent 알림 필드 전달 여부
  */
 public record UpdateTodoCommand(
     String userId,
     Long todoId,
-    TodoFieldChange<String> title,
-    TodoFieldChange<String> category,
-    TodoFieldChange<TodoPriority> priority,
-    TodoFieldChange<LocalDate> dueDate,
-    TodoFieldChange<Integer> estimatedMinutes,
-    TodoFieldChange<OffsetDateTime> reminderAt) {}
+    String title,
+    String category,
+    TodoPriority priority,
+    LocalDate dueDate,
+    Integer estimatedMinutes,
+    OffsetDateTime reminderAt,
+    boolean reminderAtPresent) {}

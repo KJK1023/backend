@@ -1,23 +1,18 @@
 package com.tomo.todo.dto.request;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import com.tomo.todo.dto.deserializer.TodoIntegerDeserializer;
-import com.tomo.todo.dto.deserializer.TodoPriorityDeserializer;
-import com.tomo.todo.dto.deserializer.TodoStringDeserializer;
+import com.tomo.common.validation.DateRange;
 import com.tomo.todo.entity.TodoPriority;
 import com.tomo.todo.service.command.CreateTodoCommand;
-import com.tomo.todo.validation.TodoInputValidation;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import org.hibernate.validator.constraints.CodePointLength;
 
 /**
- * To-do 생성 요청. REQ-010, FNC-010, IA-005에 대응한다.
+ * To-do 생성 요청.
  *
  * @param title 제목
  * @param category 공부 카테고리명
@@ -35,7 +30,6 @@ public record TodoCreateRequest(
             requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         @CodePointLength(max = 200)
-        @JsonDeserialize(using = TodoStringDeserializer.class)
         String title,
     @Schema(
             description = "공부 카테고리명, 최대 100 Unicode 코드 포인트",
@@ -44,17 +38,16 @@ public record TodoCreateRequest(
             requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         @CodePointLength(max = 100)
-        @JsonDeserialize(using = TodoStringDeserializer.class)
         String category,
     @Schema(description = "우선순위", example = "HIGH", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
-        @JsonDeserialize(using = TodoPriorityDeserializer.class)
         TodoPriority priority,
     @Schema(
             description = "마감일",
             example = "2026-12-01",
             requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
+        @DateRange
         LocalDate dueDate,
     @Schema(
             description = "예상 학습시간(분), 1 이상",
@@ -62,23 +55,10 @@ public record TodoCreateRequest(
             example = "60",
             requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
-        @JsonDeserialize(using = TodoIntegerDeserializer.class)
+        @Positive
         Integer estimatedMinutes,
-    @Schema(description = "알림 시각, 미설정 시 null", example = "2026-12-01T18:00:00+09:00")
+    @Schema(description = "알림 시각, 미설정 시 null", example = "2026-12-01T18:00:00+09:00") @DateRange
         OffsetDateTime reminderAt) {
-  /**
-   * 저장 가능한 마감일과 UTC 알림 시각 범위인지 확인한다.
-   *
-   * @return 날짜가 유효하면 true
-   */
-  @JsonIgnore
-  @Schema(hidden = true)
-  @AssertTrue(message = "저장할 수 없는 날짜 범위입니다.")
-  public boolean isSupportedDates() {
-    return TodoInputValidation.isSupportedDate(dueDate)
-        && TodoInputValidation.isSupportedReminder(reminderAt);
-  }
-
   /**
    * 요청 본문과 인증 사용자 식별자를 생성 Command로 변환한다.
    *

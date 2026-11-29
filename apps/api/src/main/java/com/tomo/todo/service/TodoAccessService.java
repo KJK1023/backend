@@ -5,6 +5,7 @@ import com.tomo.common.exception.CommonErrorCode;
 import com.tomo.todo.entity.Todo;
 import com.tomo.todo.exception.TodoErrorCode;
 import com.tomo.todo.repository.TodoRepository;
+import com.tomo.todo.service.model.TodoUpdateSnapshot;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,8 +44,16 @@ public class TodoAccessService {
    * @return 사용자 소유의 삭제되지 않은 To-do
    * @throws BusinessException 사용자 또는 To-do 식별자, 대상 존재 여부, 소유권 검증 실패 시
    */
-  public Todo getOwnedTodoForUpdate(String userId, Long todoId) {
-    return getOwnedTodo(userId, todoId, TodoErrorCode.TODO_UPDATE_FORBIDDEN);
+  public TodoUpdateSnapshot getOwnedTodoForUpdate(String userId, Long todoId) {
+    validateIdentity(userId, todoId);
+    TodoUpdateSnapshot snapshot =
+        todoRepository
+            .findUpdateSnapshot(todoId)
+            .orElseThrow(() -> new BusinessException(TodoErrorCode.TODO_NOT_FOUND));
+    if (!userId.equals(snapshot.userId())) {
+      throw new BusinessException(TodoErrorCode.TODO_UPDATE_FORBIDDEN);
+    }
+    return snapshot;
   }
 
   /**
@@ -72,12 +81,7 @@ public class TodoAccessService {
   }
 
   private Todo getOwnedTodo(String userId, Long todoId, TodoErrorCode forbiddenCode) {
-    if (userId == null || userId.isBlank()) {
-      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
-    }
-    if (todoId == null || todoId <= 0) {
-      throw new BusinessException(TodoErrorCode.INVALID_TODO_ID);
-    }
+    validateIdentity(userId, todoId);
 
     Todo todo =
         todoRepository
@@ -87,5 +91,14 @@ public class TodoAccessService {
       throw new BusinessException(forbiddenCode);
     }
     return todo;
+  }
+
+  private static void validateIdentity(String userId, Long todoId) {
+    if (userId == null || userId.isBlank()) {
+      throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
+    }
+    if (todoId == null || todoId <= 0) {
+      throw new BusinessException(TodoErrorCode.INVALID_TODO_ID);
+    }
   }
 }

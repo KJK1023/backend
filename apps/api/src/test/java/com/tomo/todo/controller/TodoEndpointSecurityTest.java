@@ -29,7 +29,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(TodoController.class)
-@Import({SecurityConfig.class, TodoEndpointSecurityTest.JwtTestConfig.class})
+@Import({
+  com.tomo.common.config.JacksonConfig.class,
+  SecurityConfig.class,
+  TodoEndpointSecurityTest.JwtTestConfig.class
+})
 @ActiveProfiles("test")
 class TodoEndpointSecurityTest {
   private static final Instant NOW = Instant.parse("2026-12-01T00:00:00Z");
@@ -129,8 +133,7 @@ class TodoEndpointSecurityTest {
     verify(service).updateTodo(command.capture());
     org.assertj.core.api.Assertions.assertThat(command.getValue().userId()).isEqualTo("owner");
     org.assertj.core.api.Assertions.assertThat(command.getValue().todoId()).isEqualTo(1L);
-    org.assertj.core.api.Assertions.assertThat(command.getValue().title().value())
-        .isEqualTo("changed");
+    org.assertj.core.api.Assertions.assertThat(command.getValue().title()).isEqualTo("changed");
   }
 
   @Test
@@ -143,7 +146,7 @@ class TodoEndpointSecurityTest {
   }
 
   @Test
-  @DisplayName("인증된 PATCH의 빈 본문은 DTO 검증에서 거부하고 서비스를 호출하지 않는다")
+  @DisplayName("인증된 PATCH의 범위 오류는 DTO 검증에서 거부하고 서비스를 호출하지 않는다")
   void validatesPatchAtBoundary() throws Exception {
     when(sessions.isValidAccessSession("owner", 10L)).thenReturn(true);
     String token = tokens.issue("owner", 10L, NOW.plusSeconds(600));
@@ -151,7 +154,7 @@ class TodoEndpointSecurityTest {
             patch("/api/v1/todos/1")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
+                .content("{\"estimatedMinutes\":0}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     verifyNoInteractions(service);

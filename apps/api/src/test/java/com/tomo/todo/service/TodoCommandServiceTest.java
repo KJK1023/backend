@@ -10,7 +10,6 @@ import com.tomo.common.exception.BusinessException;
 import com.tomo.common.exception.CommonErrorCode;
 import com.tomo.todo.entity.Todo;
 import com.tomo.todo.entity.TodoPriority;
-import com.tomo.todo.exception.TodoErrorCode;
 import com.tomo.todo.repository.TodoRepository;
 import com.tomo.todo.service.command.CreateTodoCommand;
 import java.time.Clock;
@@ -19,13 +18,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +39,8 @@ class TodoCommandServiceTest {
     service =
         new TodoCommandService(
             repository,
-            Clock.fixed(Instant.parse("2026-12-01T00:00:00.123456789Z"), ZoneOffset.ofHours(9)));
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00.123456789Z"), ZoneOffset.ofHours(9)),
+            new TodoAccessService(repository));
   }
 
   @Test
@@ -123,19 +121,6 @@ class TodoCommandServiceTest {
   }
 
   @ParameterizedTest
-  @MethodSource("invalidCommands")
-  @DisplayName("필수값 누락과 문자열 길이 초과는 저장 전에 요청 오류로 거부한다")
-  void rejectsInvalidInputs(CreateTodoCommand command) {
-    // when
-    // then
-    assertThatThrownBy(() -> service.createTodo(command))
-        .isInstanceOf(BusinessException.class)
-        .extracting("errorCode")
-        .isEqualTo(CommonErrorCode.INVALID_REQUEST);
-    verifyNoInteractions(repository);
-  }
-
-  @ParameterizedTest
   @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
   @DisplayName("서비스 직접 호출에서도 양수가 아닌 예상 시간은 전용 오류로 거부한다")
   void rejectsInvalidEstimate(int minutes) {
@@ -154,23 +139,8 @@ class TodoCommandServiceTest {
                         null)))
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
-        .isEqualTo(TodoErrorCode.INVALID_TODO_ESTIMATE);
+        .isEqualTo(CommonErrorCode.INVALID_REQUEST);
     verifyNoInteractions(repository);
-  }
-
-  private static Stream<CreateTodoCommand> invalidCommands() {
-    LocalDate date = LocalDate.of(2026, 12, 1);
-    return Stream.of(
-        null,
-        command("owner", null, "전공", TodoPriority.HIGH, date, 1, null),
-        command("owner", " ", "전공", TodoPriority.HIGH, date, 1, null),
-        command("owner", "가".repeat(201), "전공", TodoPriority.HIGH, date, 1, null),
-        command("owner", "공부", null, TodoPriority.HIGH, date, 1, null),
-        command("owner", "공부", " ", TodoPriority.HIGH, date, 1, null),
-        command("owner", "공부", "나".repeat(101), TodoPriority.HIGH, date, 1, null),
-        command("owner", "공부", "전공", null, date, 1, null),
-        command("owner", "공부", "전공", TodoPriority.HIGH, null, 1, null),
-        command("owner", "공부", "전공", TodoPriority.HIGH, date, null, null));
   }
 
   private static CreateTodoCommand command(

@@ -11,9 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.tomo.common.config.JacksonConfig;
 import com.tomo.common.exception.GlobalExceptionHandler;
 import com.tomo.todo.entity.Todo;
 import com.tomo.todo.repository.TodoRepository;
+import com.tomo.todo.service.TodoAccessService;
 import com.tomo.todo.service.TodoCommandService;
 import java.time.Clock;
 import java.time.Instant;
@@ -35,6 +37,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,8 +50,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 class TodoControllerTest {
   @Mock private TodoRepository repository;
   private final ObjectMapper mapper =
-      new ObjectMapper()
-          .registerModule(new JavaTimeModule())
+      requestMapper()
           .disable(
               com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
   private MockMvc mvc;
@@ -60,7 +62,9 @@ class TodoControllerTest {
     validator.afterPropertiesSet();
     TodoCommandService service =
         new TodoCommandService(
-            repository, Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+            repository,
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC),
+            new TodoAccessService(repository));
     mvc =
         MockMvcBuilders.standaloneSetup(new TodoController(service))
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -197,7 +201,7 @@ class TodoControllerTest {
 
   @ParameterizedTest
   @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
-  @DisplayName("양수가 아닌 예상 시간은 문서에 맞는 INVALID_TODO_ESTIMATE를 반환한다")
+  @DisplayName("양수가 아닌 예상 시간은 문서에 맞는 INVALID_REQUEST를 반환한다")
   void rejectsNonpositiveEstimate(int minutes) throws Exception {
     Map<String, Object> body = body();
     body.put("estimatedMinutes", minutes);
@@ -206,7 +210,7 @@ class TodoControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(body)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.code").value("INVALID_TODO_ESTIMATE"));
+        .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     verifyNoInteractions(repository);
   }
 
@@ -301,5 +305,12 @@ class TodoControllerTest {
         Arguments.of("estimatedMinutes", "abc"),
         Arguments.of("reminderAt", "invalid"),
         Arguments.of("reminderAt", "2026-12-01T18:00:00"));
+  }
+
+  private static ObjectMapper requestMapper() {
+    Jackson2ObjectMapperBuilder builder = new Jackson2ObjectMapperBuilder();
+    builder.modules(new JavaTimeModule());
+    new JacksonConfig().strictRequestTypes().customize(builder);
+    return builder.build();
   }
 }

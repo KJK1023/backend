@@ -22,7 +22,11 @@ import org.springframework.test.context.ActiveProfiles;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TodoCommandService.class, TodoCreationPersistenceTest.ClockTestConfig.class})
+@Import({
+  com.tomo.todo.service.TodoAccessService.class,
+  TodoCommandService.class,
+  TodoCreationPersistenceTest.ClockTestConfig.class
+})
 class TodoUpdatePersistenceTest {
   private static final LocalDateTime NOW = LocalDateTime.parse("2026-12-01T00:00:00");
   @Autowired private EntityManager entityManager;

@@ -17,7 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 
-/** To-do 생성 API 명세. REQ-010, FNC-010, IA-005에 대응한다. */
+/** To-do 생성 및 수정 API 명세. */
 @Tag(name = "Todo", description = "To-do 관리 기능")
 public interface TodoApiDocs {
   /**
@@ -57,25 +57,43 @@ public interface TodoApiDocs {
                             """))),
     @ApiResponse(
         responseCode = "400",
-        description = "INVALID_REQUEST: 필수값·길이·타입 검증 실패, INVALID_TODO_ESTIMATE: 양수가 아닌 예상 학습시간",
+        description = "INVALID_REQUEST: 필수값·길이·타입·범위 검증 실패",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INVALID_REQUEST","message":"요청 필드 또는 도메인 검증 조건이 올바르지 않습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "401",
         description = "INVALID_ACCESS_TOKEN: 인증 정보 없음 또는 토큰·세션 검증 실패",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INVALID_ACCESS_TOKEN","message":"accessToken이 없거나 형식이 올바르지 않거나 만료·폐기되었습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "500",
         description = "INTERNAL_SERVER_ERROR: 예상하지 못한 서버 오류",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class)))
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INTERNAL_SERVER_ERROR","message":"서버 처리 중 오류가 발생했습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """)))
   })
   CommonResponse<Void> createTodo(
       @Parameter(hidden = true) String userId,
@@ -106,49 +124,97 @@ public interface TodoApiDocs {
           """,
       security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "수정 성공", useReturnTypeSchema = true),
+    @ApiResponse(
+        responseCode = "200",
+        description = "수정 성공",
+        useReturnTypeSchema = true,
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":true,"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "400",
         description = "INVALID_REQUEST 또는 INVALID_TODO_ID: 입력 검증 실패",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INVALID_REQUEST","message":"요청 필드 또는 도메인 검증 조건이 올바르지 않습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "401",
         description = "INVALID_ACCESS_TOKEN: 인증 실패",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INVALID_ACCESS_TOKEN","message":"accessToken이 없거나 형식이 올바르지 않거나 만료·폐기되었습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "403",
         description = "TODO_UPDATE_FORBIDDEN: 타인의 To-do",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"TODO_UPDATE_FORBIDDEN","message":"다른 사용자가 등록한 To-do를 수정할 권한이 없습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "404",
         description = "TODO_NOT_FOUND: 없거나 삭제된 To-do",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"TODO_NOT_FOUND","message":"요청한 To-do가 존재하지 않습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "409",
         description = "TODO_UPDATE_CONFLICT: 조회 이후 변경된 To-do",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class))),
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"TODO_UPDATE_CONFLICT","message":"동일한 To-do에 대한 동시 수정 요청으로 충돌이 발생했습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """))),
     @ApiResponse(
         responseCode = "500",
         description = "INTERNAL_SERVER_ERROR: 서버 오류",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = ErrorResponse.class)))
+                schema = @Schema(implementation = ErrorResponse.class),
+                examples =
+                    @ExampleObject(
+                        value =
+                            """
+                            {"success":false,"error":{"code":"INTERNAL_SERVER_ERROR","message":"서버 처리 중 오류가 발생했습니다."},"meta":{"requestId":"req_example","timestamp":"2026-11-29T00:00:00Z"}}
+                            """)))
   })
   CommonResponse<Void> updateTodo(
       @Parameter(hidden = true) String userId,
