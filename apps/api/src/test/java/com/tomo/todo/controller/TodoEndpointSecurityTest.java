@@ -3,6 +3,7 @@ package com.tomo.todo.controller;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -107,6 +108,35 @@ class TodoEndpointSecurityTest {
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(BODY))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("INVALID_ACCESS_TOKEN"));
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  @DisplayName("유효한 JWT로 수정하면 토큰 사용자의 수정 입력을 서비스에 전달한다")
+  void updatesWithValidToken() throws Exception {
+    when(sessions.isValidAccessSession("owner", 10L)).thenReturn(true);
+    String token = tokens.issue("owner", 10L, NOW.plusSeconds(600));
+    mvc.perform(
+            patch("/api/v1/todos/1")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"changed\"}"))
+        .andExpect(status().isOk());
+    org.mockito.ArgumentCaptor<com.tomo.todo.service.command.UpdateTodoCommand> command =
+        org.mockito.ArgumentCaptor.forClass(com.tomo.todo.service.command.UpdateTodoCommand.class);
+    verify(service).updateTodo(command.capture());
+    org.assertj.core.api.Assertions.assertThat(command.getValue().userId()).isEqualTo("owner");
+    org.assertj.core.api.Assertions.assertThat(command.getValue().todoId()).isEqualTo(1L);
+    org.assertj.core.api.Assertions.assertThat(command.getValue().title().value())
+        .isEqualTo("changed");
+  }
+
+  @Test
+  @DisplayName("수정 요청의 토큰이 없으면 잘못된 본문보다 인증 실패를 먼저 반환한다")
+  void rejectsUnauthenticatedPatch() throws Exception {
+    mvc.perform(patch("/api/v1/todos/1").contentType(MediaType.APPLICATION_JSON).content("{"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.error.code").value("INVALID_ACCESS_TOKEN"));
     verifyNoInteractions(service);

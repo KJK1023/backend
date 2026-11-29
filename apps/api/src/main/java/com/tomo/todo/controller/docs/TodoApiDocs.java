@@ -4,6 +4,7 @@ import com.tomo.common.openapi.OpenApiConfig;
 import com.tomo.common.response.CommonResponse;
 import com.tomo.common.response.ErrorResponse;
 import com.tomo.todo.dto.request.TodoCreateRequest;
+import com.tomo.todo.dto.request.TodoUpdateRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -77,5 +78,77 @@ public interface TodoApiDocs {
   CommonResponse<Void> createTodo(
       @Parameter(hidden = true) String userId,
       TodoCreateRequest requestBody,
+      @Parameter(hidden = true) HttpServletRequest request);
+
+  /**
+   * 인증 사용자의 To-do를 부분 수정한다.
+   *
+   * @param userId 인증된 사용자 식별자
+   * @param todoId 수정 대상 식별자
+   * @param requestBody 수정 요청 본문
+   * @param request HTTP 요청
+   * @return 데이터 없는 공통 성공 응답
+   */
+  @Operation(
+      summary = "To-do 수정",
+      description =
+          """
+                  - 전달하지 않은 필드는 기존 값을 유지합니다.
+                  - reminderAt을 null로 전달하면 알림을 해제합니다.
+                  - 나머지 필드의 null과 빈 수정 요청은 허용하지 않습니다.
+                  - 알림 시각은 UTC로 변환하여 저장합니다.
+                  - 본인 소유의 To-do만 수정할 수 있습니다.
+                  - 동시 수정으로 충돌하면 409 오류를 반환합니다.
+                  """,
+      security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "수정 성공", useReturnTypeSchema = true),
+    @ApiResponse(
+        responseCode = "400",
+        description = "INVALID_REQUEST 또는 INVALID_TODO_ID: 입력 검증 실패",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "INVALID_ACCESS_TOKEN: 인증 실패",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "403",
+        description = "TODO_UPDATE_FORBIDDEN: 타인의 To-do",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "404",
+        description = "TODO_NOT_FOUND: 없거나 삭제된 To-do",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "409",
+        description = "TODO_UPDATE_CONFLICT: 조회 이후 변경된 To-do",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @ApiResponse(
+        responseCode = "500",
+        description = "INTERNAL_SERVER_ERROR: 서버 오류",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
+  })
+  CommonResponse<Void> updateTodo(
+      @Parameter(hidden = true) String userId,
+      Long todoId,
+      TodoUpdateRequest requestBody,
       @Parameter(hidden = true) HttpServletRequest request);
 }
