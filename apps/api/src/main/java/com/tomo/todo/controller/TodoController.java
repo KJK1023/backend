@@ -65,7 +65,7 @@ public class TodoController implements TodoApiDocs {
   public CommonResponse<Void> updateTodo(
       @AuthenticationPrincipal String userId,
       @PathVariable("todoId") Long todoId,
-      @RequestBody TodoUpdateRequest requestBody,
+      @Valid @RequestBody TodoUpdateRequest requestBody,
       HttpServletRequest request) {
     todoCommandService.updateTodo(requestBody.toCommand(userId, todoId));
     return CommonResponse.successWithoutData(request.getRequestId());

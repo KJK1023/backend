@@ -32,12 +32,14 @@ public interface TodoApiDocs {
       summary = "To-do 생성",
       description =
           """
-                  - 제목·카테고리·우선순위·마감일·예상 학습시간은 필수입니다.
-                  - 알림 시각은 선택이며, ISO 8601 오프셋을 포함해 전달합니다.
-                  - 알림 시각은 UTC로 변환하여 저장합니다.
-                  - 사용자 식별자는 Access Token의 인증 정보에서 결정합니다.
-                  - 성공 응답에는 success와 meta가 포함되고 data는 생략됩니다.
-                  """,
+          - 제목·카테고리·우선순위·마감일·예상 학습시간은 필수입니다.
+          - 제목과 카테고리는 Unicode 코드 포인트로 길이를 계산합니다.
+          - 마감일과 UTC 알림 시각은 1000년부터 9999년 범위만 허용합니다.
+          - 알림 시각은 선택이며, ISO 8601 오프셋을 포함해 전달합니다.
+          - 알림 시각은 UTC로 변환하여 저장합니다.
+          - 사용자 식별자는 Access Token의 인증 정보에서 결정합니다.
+          - 성공 응답에는 success와 meta가 포함되고 data는 생략됩니다.
+          """,
       security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
   @ApiResponses({
     @ApiResponse(
@@ -93,13 +95,15 @@ public interface TodoApiDocs {
       summary = "To-do 수정",
       description =
           """
-                  - 전달하지 않은 필드는 기존 값을 유지합니다.
-                  - reminderAt을 null로 전달하면 알림을 해제합니다.
-                  - 나머지 필드의 null과 빈 수정 요청은 허용하지 않습니다.
-                  - 알림 시각은 UTC로 변환하여 저장합니다.
-                  - 본인 소유의 To-do만 수정할 수 있습니다.
-                  - 동시 수정으로 충돌하면 409 오류를 반환합니다.
-                  """,
+          - 전달하지 않은 필드는 기존 값을 유지합니다.
+          - 제목과 카테고리는 Unicode 코드 포인트로 길이를 계산합니다.
+          - 마감일과 UTC 알림 시각은 1000년부터 9999년 범위만 허용합니다.
+          - reminderAt을 null로 전달하면 알림을 해제합니다.
+          - 나머지 필드의 null과 빈 수정 요청은 허용하지 않습니다.
+          - 알림 시각은 UTC로 변환하여 저장합니다.
+          - 본인 소유의 To-do만 수정할 수 있습니다.
+          - 동시 수정으로 충돌하면 409 오류를 반환합니다.
+          """,
       security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "수정 성공", useReturnTypeSchema = true),

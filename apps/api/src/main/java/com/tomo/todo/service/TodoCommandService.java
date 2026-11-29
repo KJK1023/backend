@@ -10,6 +10,7 @@ import com.tomo.todo.service.command.CreateTodoCommand;
 import com.tomo.todo.service.command.TodoFieldChange;
 import com.tomo.todo.service.command.UpdateTodoCommand;
 import com.tomo.todo.service.model.TodoUpdateSnapshot;
+import com.tomo.todo.validation.TodoInputValidation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -142,7 +143,10 @@ public class TodoCommandService {
         || invalidText(command.title(), 200)
         || invalidText(command.category(), 100)
         || (command.priority().present() && command.priority().value() == null)
-        || (command.dueDate().present() && command.dueDate().value() == null)
+        || (command.dueDate().present()
+            && !TodoInputValidation.isSupportedDate(command.dueDate().value()))
+        || (command.reminderAt().present()
+            && !TodoInputValidation.isSupportedReminder(command.reminderAt().value()))
         || (command.estimatedMinutes().present()
             && (command.estimatedMinutes().value() == null
                 || command.estimatedMinutes().value() <= 0))) {
@@ -151,10 +155,7 @@ public class TodoCommandService {
   }
 
   private static boolean invalidText(TodoFieldChange<String> change, int maxLength) {
-    return change.present()
-        && (change.value() == null
-            || change.value().isBlank()
-            || change.value().length() > maxLength);
+    return change.present() && !TodoInputValidation.isValidText(change.value(), maxLength);
   }
 
   private static void validate(CreateTodoCommand command) {
@@ -164,14 +165,11 @@ public class TodoCommandService {
     if (command.userId() == null || command.userId().isBlank()) {
       throw new BusinessException(AuthErrorCode.INVALID_ACCESS_TOKEN);
     }
-    if (command.title() == null
-        || command.title().isBlank()
-        || command.title().length() > 200
-        || command.category() == null
-        || command.category().isBlank()
-        || command.category().length() > 100
+    if (!TodoInputValidation.isValidText(command.title(), 200)
+        || !TodoInputValidation.isValidText(command.category(), 100)
         || command.priority() == null
-        || command.dueDate() == null
+        || !TodoInputValidation.isSupportedDate(command.dueDate())
+        || !TodoInputValidation.isSupportedReminder(command.reminderAt())
         || command.estimatedMinutes() == null) {
       throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
     }

@@ -142,6 +142,21 @@ class TodoEndpointSecurityTest {
     verifyNoInteractions(service);
   }
 
+  @Test
+  @DisplayName("인증된 PATCH의 빈 본문은 DTO 검증에서 거부하고 서비스를 호출하지 않는다")
+  void validatesPatchAtBoundary() throws Exception {
+    when(sessions.isValidAccessSession("owner", 10L)).thenReturn(true);
+    String token = tokens.issue("owner", 10L, NOW.plusSeconds(600));
+    mvc.perform(
+            patch("/api/v1/todos/1")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    verifyNoInteractions(service);
+  }
+
   @TestConfiguration(proxyBeanMethods = false)
   static class JwtTestConfig {
     @Bean

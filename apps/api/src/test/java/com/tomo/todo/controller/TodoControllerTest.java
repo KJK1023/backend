@@ -195,6 +195,52 @@ class TodoControllerTest {
         .andExpect(jsonPath("$.error.code").value("INTERNAL_SERVER_ERROR"));
   }
 
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+  @DisplayName("양수가 아닌 예상 시간은 문서에 맞는 INVALID_TODO_ESTIMATE를 반환한다")
+  void rejectsNonpositiveEstimate(int minutes) throws Exception {
+    Map<String, Object> body = body();
+    body.put("estimatedMinutes", minutes);
+    mvc.perform(
+            post("/api/v1/todos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(body)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("INVALID_TODO_ESTIMATE"));
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  @DisplayName("제목 200자와 카테고리 100자의 보충 Unicode 문자를 허용한다")
+  void acceptsUnicodeCharacterLimits() throws Exception {
+    Map<String, Object> body = body();
+    body.put("title", "😀".repeat(200));
+    body.put("category", "😀".repeat(100));
+    mvc.perform(
+            post("/api/v1/todos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(body)))
+        .andExpect(status().isCreated());
+    ArgumentCaptor<Todo> captor = ArgumentCaptor.forClass(Todo.class);
+    verify(repository).save(captor.capture());
+    assertThat(captor.getValue().getTitle()).isEqualTo("😀".repeat(200));
+    assertThat(captor.getValue().getCategoryName()).isEqualTo("😀".repeat(100));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1000-01-01", "9999-12-31"})
+  @DisplayName("DB 날짜의 양 끝 경계는 허용한다")
+  void acceptsDateBoundaries(String date) throws Exception {
+    Map<String, Object> body = body();
+    body.put("dueDate", date);
+    body.put("reminderAt", date + "T00:00:00Z");
+    mvc.perform(
+            post("/api/v1/todos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(body)))
+        .andExpect(status().isCreated());
+  }
+
   private void assertInvalid(Map<String, Object> body) throws Exception {
     mvc.perform(
             post("/api/v1/todos")
@@ -223,6 +269,24 @@ class TodoControllerTest {
   private static Stream<Arguments> invalidFields() {
     return Stream.of(
         Arguments.of("title", null),
+        Arguments.of("title", 123),
+        Arguments.of("title", true),
+        Arguments.of("title", "😀".repeat(201)),
+        Arguments.of("category", 123),
+        Arguments.of("category", false),
+        Arguments.of("category", "😀".repeat(101)),
+        Arguments.of("priority", 0),
+        Arguments.of("priority", 1),
+        Arguments.of("priority", "0"),
+        Arguments.of("estimatedMinutes", 1.9),
+        Arguments.of("estimatedMinutes", 1.0),
+        Arguments.of("estimatedMinutes", "60"),
+        Arguments.of("estimatedMinutes", true),
+        Arguments.of("dueDate", "0999-12-31"),
+        Arguments.of("dueDate", "+10000-01-01"),
+        Arguments.of("reminderAt", "1000-01-01T00:00:00+01:00"),
+        Arguments.of("reminderAt", "9999-12-31T23:59:59-01:00"),
+        Arguments.of("reminderAt", "+10000-01-01T00:00:00Z"),
         Arguments.of("title", " "),
         Arguments.of("title", "가".repeat(201)),
         Arguments.of("category", null),
@@ -233,8 +297,6 @@ class TodoControllerTest {
         Arguments.of("dueDate", null),
         Arguments.of("dueDate", "2026-02-30"),
         Arguments.of("estimatedMinutes", null),
-        Arguments.of("estimatedMinutes", 0),
-        Arguments.of("estimatedMinutes", -1),
         Arguments.of("estimatedMinutes", 2147483648L),
         Arguments.of("estimatedMinutes", "abc"),
         Arguments.of("reminderAt", "invalid"),

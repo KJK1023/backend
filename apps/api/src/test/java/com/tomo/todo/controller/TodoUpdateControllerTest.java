@@ -228,6 +228,54 @@ class TodoUpdateControllerTest {
     verifyNoInteractions(repository);
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"estimatedMinutes\":1.9}",
+        "{\"estimatedMinutes\":1.0}",
+        "{\"estimatedMinutes\":\"60\"}",
+        "{\"estimatedMinutes\":true}",
+        "{\"title\":123}",
+        "{\"title\":true}",
+        "{\"category\":123}",
+        "{\"category\":false}",
+        "{\"priority\":0}",
+        "{\"priority\":1}",
+        "{\"priority\":\"0\"}",
+        "{\"dueDate\":\"0999-12-31\"}",
+        "{\"dueDate\":\"+10000-01-01\"}",
+        "{\"reminderAt\":\"1000-01-01T00:00:00+01:00\"}",
+        "{\"reminderAt\":\"9999-12-31T23:59:59-01:00\"}"
+      })
+  @DisplayName("수정 필드의 타입 강제 변환과 UTC 날짜 범위 이탈을 거부한다")
+  void rejectsCoercionsAndDateOverflow(String body) throws Exception {
+    mvc.perform(patch("/api/v1/todos/1").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    verifyNoInteractions(repository);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"title", "category"})
+  @DisplayName("보충 Unicode 문자가 최대 문자 수를 초과하면 수정하지 않는다")
+  void rejectsUnicodeOverflow(String field) throws Exception {
+    int count = field.equals("title") ? 201 : 101;
+    String body = "{\"" + field + "\":\"" + "😀".repeat(count) + "\"}";
+    mvc.perform(patch("/api/v1/todos/1").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  @DisplayName("수정에서도 보충 Unicode 문자를 코드 포인트 기준으로 계산한다")
+  void acceptsUnicodeLimits() throws Exception {
+    succeeds();
+    String body =
+        "{\"title\":\"" + "😀".repeat(200) + "\",\"category\":\"" + "😀".repeat(100) + "\"}";
+    mvc.perform(patch("/api/v1/todos/1").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk());
+  }
+
   @Test
   @DisplayName("타인 소유 To-do 수정은 403으로 처리한다")
   void forbidsOtherOwner() throws Exception {
