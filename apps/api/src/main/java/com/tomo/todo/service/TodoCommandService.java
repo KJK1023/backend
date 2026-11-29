@@ -4,11 +4,7 @@ import com.tomo.common.auth.exception.AuthErrorCode;
 import com.tomo.common.exception.BusinessException;
 import com.tomo.common.exception.CommonErrorCode;
 import com.tomo.todo.entity.Todo;
-import com.tomo.todo.exception.InvalidTodoEstimateException;
-import com.tomo.todo.exception.InvalidTodoIdException;
-import com.tomo.todo.exception.TodoAccessDeniedException;
 import com.tomo.todo.exception.TodoErrorCode;
-import com.tomo.todo.exception.TodoNotFoundException;
 import com.tomo.todo.repository.TodoRepository;
 import com.tomo.todo.service.command.CreateTodoCommand;
 import com.tomo.todo.service.command.TodoFieldChange;
@@ -71,9 +67,7 @@ public class TodoCommandService {
    * 전달한 필드만 수정한다. 조회 이후 변경된 대상은 충돌로 처리한다.
    *
    * @param command 수정 입력 값
-   * @throws InvalidTodoIdException 식별자가 없거나 양수가 아닌 경우
-   * @throws TodoAccessDeniedException 다른 사용자의 To-do인 경우
-   * @throws BusinessException 인증, 입력 또는 동시 수정 검증 실패 시
+   * @throws BusinessException 인증, 입력, 대상 존재 여부, 소유권 또는 동시 수정 검증 실패 시
    */
   @Transactional
   public void updateTodo(UpdateTodoCommand command) {
@@ -84,13 +78,15 @@ public class TodoCommandService {
       throw new BusinessException(AuthErrorCode.INVALID_ACCESS_TOKEN);
     }
     if (command.todoId() == null || command.todoId() <= 0) {
-      throw new InvalidTodoIdException();
+      throw new BusinessException(TodoErrorCode.INVALID_TODO_ID);
     }
     validateChanges(command);
     TodoUpdateSnapshot current =
-        todoRepository.findUpdateSnapshot(command.todoId()).orElseThrow(TodoNotFoundException::new);
+        todoRepository
+            .findUpdateSnapshot(command.todoId())
+            .orElseThrow(() -> new BusinessException(TodoErrorCode.TODO_NOT_FOUND));
     if (!command.userId().equals(current.userId())) {
-      throw new TodoAccessDeniedException(TodoErrorCode.TODO_UPDATE_FORBIDDEN);
+      throw new BusinessException(TodoErrorCode.TODO_UPDATE_FORBIDDEN);
     }
     LocalDateTime updatedAt =
         LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
@@ -180,7 +176,7 @@ public class TodoCommandService {
       throw new BusinessException(CommonErrorCode.INVALID_REQUEST);
     }
     if (command.estimatedMinutes() <= 0) {
-      throw new InvalidTodoEstimateException();
+      throw new BusinessException(TodoErrorCode.INVALID_TODO_ESTIMATE);
     }
   }
 }

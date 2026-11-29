@@ -55,7 +55,7 @@ public interface TodoApiDocs {
                             """))),
     @ApiResponse(
         responseCode = "400",
-        description = "INVALID_REQUEST: 필수값·길이·타입·예상 시간 검증 실패",
+        description = "INVALID_REQUEST: 필수값·길이·타입 검증 실패, INVALID_TODO_ESTIMATE: 양수가 아닌 예상 학습시간",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
